@@ -1,0 +1,66 @@
+name: Build RenderDragon Shader
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Target platform"
+        required: true
+        type: choice
+        default: android
+        options:
+          - android
+          - windows
+          - ios
+          - multiplatform
+
+      force:
+        description: "Force rebuild all materials"
+        required: true
+        type: boolean
+        default: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Build shaders
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          FORCE: ${{ inputs.force }}
+        shell: bash
+        run: |
+          chmod +x build.sh
+
+          ARGS=("$PLATFORM")
+
+          if [ "$FORCE" = "true" ]; then
+            ARGS+=(--force)
+          fi
+
+          ARGS+=(--jobs 2)
+
+          ./build.sh "${ARGS[@]}"
+
+      - name: Upload compiled shaders
+        uses: actions/upload-artifact@v4
+        with:
+          name: RenderDragon-${{ inputs.platform }}
+          path: build/${{ inputs.platform }}/
+          if-no-files-found: error
+          retention-days: 7
