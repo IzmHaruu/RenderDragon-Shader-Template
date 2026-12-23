@@ -1,66 +1,111 @@
-name: Build RenderDragon Shader
+name: build
+run-name: "Build subversion ${{ inputs.subversion }} for ${{ inputs.platform }}"
 
 on:
   workflow_dispatch:
     inputs:
+      subversion:
+        description: 'Sub-version (eg: 46)'
+        required: true
+        type: number
       platform:
-        description: "Target platform"
+        description: 'Target platform to build for'
         required: true
+        default: 'Multi-platform'
         type: choice
-        default: android
         options:
-          - android
-          - windows
-          - ios
-          - multiplatform
-
-      force:
-        description: "Force rebuild all materials"
-        required: true
-        type: boolean
-        default: false
+        - Android
+        - Windows
+        - iOS
+        - Multi-platform
+        - All
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-
+  windows:
+    runs-on: windows-2022
+    if:  ${{ (github.event.inputs.platform == 'Windows') || (github.event.inputs.platform == 'All') }}
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements.txt
-
-      - name: Build shaders
-        env:
-          PLATFORM: ${{ inputs.platform }}
-          FORCE: ${{ inputs.force }}
-        shell: bash
-        run: |
-          chmod +x build.sh
-
-          ARGS=("$PLATFORM")
-
-          if [ "$FORCE" = "true" ]; then
-            ARGS+=(--force)
-          fi
-
-          ARGS+=(--jobs 2)
-
-          ./build.sh "${ARGS[@]}"
-
-      - name: Upload compiled shaders
-        uses: actions/upload-artifact@v4
-        with:
-          name: RenderDragon-${{ inputs.platform }}
-          path: build/${{ inputs.platform }}/
-          if-no-files-found: error
-          retention-days: 7
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.14' 
+        cache: 'pip'
+    - uses: actions/cache@v6
+      with:
+        key: env-files-win-laz
+        path: |
+          ${{ github.workspace }}/tool/data
+    - run: pip install -r requirements.txt
+    - run: |
+        .\build.bat setup
+        .\build.bat pack -p windows -v ${{ inputs.subversion }} --no-zip
+    - uses: actions/upload-artifact@v4
+      with:
+        name: newb-x-windows-${{ inputs.subversion }}
+        path: ./build/pack-windows
+  android:
+    runs-on: ubuntu-latest
+    if:  ${{ (github.event.inputs.platform == 'Android') || (github.event.inputs.platform == 'All') }}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.14' 
+        cache: 'pip'
+    - uses: actions/cache@v6
+      with:
+        key: env-files-linux-laz
+        path: |
+          ${{ github.workspace }}/tool/data
+    - run: pip install -r requirements.txt
+    - run: |
+        ./build.sh setup
+        ./build.sh pack -p android -v ${{ inputs.subversion }} --no-zip
+    - uses: actions/upload-artifact@v4
+      with:
+        name: newb-x-android-${{ inputs.subversion }}
+        path: ./build/pack-android
+  ios:
+    runs-on: ubuntu-latest
+    if:  ${{ (github.event.inputs.platform == 'iOS') || (github.event.inputs.platform == 'All') }}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.14' 
+        cache: 'pip'
+    - uses: actions/cache@v6
+      with:
+        key: env-files-linux-laz
+        path: |
+          ${{ github.workspace }}/tool/data
+    - run: pip install -r requirements.txt
+    - run: |
+        ./build.sh setup
+        ./build.sh pack -p ios -v ${{ inputs.subversion }} --no-zip
+    - uses: actions/upload-artifact@v4
+      with:
+        name: newb-x-ios-${{ inputs.subversion }}
+        path: ./build/pack-ios
+  multiplatform:
+    runs-on: windows-2022
+    if:  ${{ (github.event.inputs.platform == 'Multi-platform') || (github.event.inputs.platform == 'All')}}
+    steps:
+    - uses: actions/checkout@v7
+    - uses: actions/setup-python@v7
+      with:
+        python-version: '3.14' 
+        cache: 'pip'
+    - uses: actions/cache@v6
+      with:
+        key: env-files-win-laz
+        path: |
+          ${{ github.workspace }}/tool/data
+    - run: pip install -r requirements.txt
+    - run: |
+        .\build.bat setup
+        .\build.bat pack -p multiplatform -v ${{ inputs.subversion }} --no-zip
+    - uses: actions/upload-artifact@v4
+      with:
+        name: newb-x-multiplatform-${{ inputs.subversion }}
+        path: ./build/pack-multiplatform
