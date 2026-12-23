@@ -14,6 +14,24 @@ SAMPLER2D_AUTOREG(s_LightMapTexture);
 SAMPLER2D_AUTOREG(s_SeasonsTexture);
 #endif
 
+vec3 ACESFilm(vec3 x) {
+    float a = 2.51;
+    float b = 0.03;
+    float c = 2.43;
+    float d = 0.59;
+    float e = 0.14;
+    return clamp((x*(a*x+b))/(x*(c*x+d)+e), 0.0, 1.0);
+}
+
+vec3 colormap(vec3 xc) {
+    vec3 x = ACESFilm(xc);
+    float luminance = dot(x, vec3(0.2126,0.7152,0.0722)); //luminance
+    vec3 c = x / (x + 1.0); //Color Compression
+    x = (mix(x / (luminance + 1.4), c, c) * 2.5); //Color Mixing & Exposure
+    x = mix(vec3(luminance), x, 1.8); //Saturation
+    return x * 0.7;
+}
+
 void main() {
 #if defined(DEPTH_ONLY) || defined(DEPTH_ONLY_OPAQUE) || defined(DEPTH_ONLY_ALPHA_TEST)
     #if defined(ALPHA_TEST)
@@ -67,6 +85,9 @@ void main() {
 #endif
 
     diffuse.rgb *= texture2D(s_LightMapTexture, v_lightmapUV).rgb;
+
+    diffuse.rgb = colormap(diffuse.rgb);
+    
     diffuse.rgb = mix(diffuse.rgb, FogColor.rgb, v_fog.a);
 
     gl_FragColor = diffuse;
